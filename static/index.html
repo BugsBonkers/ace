@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ACE</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Chart.js served LOCALLY (self-contained, no internet dependency). If the
+       local file is missing, fall back to the CDN so the chart still works. -->
+  <script src="chart.umd.min.js"
+          onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js';document.head.appendChild(s);"></script>
+</head>
+<body>
+  <header>
+    <!-- Fixed product branding. Not configurable. -->
+    <p class="house">MARRICK CAPITAL</p>
+    <div class="header-row">
+      <h1 class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><mask id="mcut"><rect width="24" height="24" fill="white"/><path d="M8.4 16.6 L8.4 11 L12 14 L15.6 11 L15.6 16.6" fill="none" stroke="black" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/></mask><path mask="url(#mcut)" fill="currentColor" d="M12 2C12 2 3.5 8.7 3.5 14c0 2.6 2 4.2 4.1 4.2 1 0 1.9-.4 2.5-1.1-.1 2.3-.9 4-2.1 4.9h7.9c-1.2-.9-2-2.6-2.1-4.9.6.7 1.5 1.1 2.5 1.1 2.1 0 4.1-1.6 4.1-4.2C20.5 8.7 12 2 12 2z"/></svg>ACE</h1>
+      <span id="conn-dot" class="dot dot-unknown" title="Connection status"></span>
+      <span id="live-clock" class="live-clock">—</span>
+      <span id="market-status" class="market-pill">—</span>
+    </div>
+    <p id="account-mode" class="subtitle">Autonomous Capital Engine</p>
+    <nav class="tabs">
+      <button class="tab active" data-target="overview">Overview</button>
+      <button class="tab" data-target="activity">Activity</button>
+      <button class="tab" data-target="analyst">Analyst</button>
+      <button class="tab" data-target="chat">Chat</button>
+      <button class="tab" data-target="research" id="tab-research">Research</button>
+      <button class="tab" data-target="system">System</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============ OVERVIEW ============ -->
+    <section data-tab="overview">
+      <div id="account-pills" class="pills-row"></div>
+    </section>
+
+    <!-- Add-account form: visibility via inline display (tab code owns .hidden) -->
+    <section class="card" data-tab="overview" id="add-account-card" style="display:none">
+      <h2>Add Account</h2>
+      <p class="row-sub">Choose Paper or Live below. Alpaca paper keys start with
+        “PK”. Adding a Live (real-money) account requires typing “GO LIVE” to
+        confirm. Keys are verified with Alpaca before saving and stored only on
+        this PC.</p>
+      <input id="acct-name" class="search-input" type="text"
+             placeholder="Account name (e.g. GP Champion)">
+      <input id="acct-key" class="search-input" type="text"
+             placeholder="Alpaca API key (paper keys start with PK…)">
+      <input id="acct-secret" class="search-input" type="password"
+             placeholder="API secret key">
+      <select id="acct-strategy" class="strategy-select"></select>
+      <label class="row-sub" style="display:block; margin-top:0.6rem;">Account type</label>
+      <select id="acct-mode" class="strategy-select">
+        <option value="paper" selected>Paper (simulated money)</option>
+        <option value="live">Live (REAL money)</option>
+      </select>
+      <!-- Only shown when Live is selected -->
+      <div id="live-warning" style="display:none; margin-top:0.6rem;
+           border:1px solid var(--down); border-radius:10px; padding:0.7rem;">
+        <p class="row-sub" style="color:var(--down); margin-top:0">
+          ⚠ This is a REAL-MONEY account. Once added, the strategy places real
+          trades automatically at each scheduled run — no further approval per
+          trade. The kill switch and circuit breaker still apply. To confirm you
+          understand, type <strong>GO LIVE</strong> below.</p>
+        <input id="acct-live-confirm" class="search-input" style="margin:0"
+               type="text" placeholder="Type GO LIVE to confirm">
+      </div>
+      <div style="margin-top:0.6rem; display:flex; gap:0.5rem;">
+        <button id="acct-add-btn" class="small-btn">Add account</button>
+        <button id="acct-cancel-btn" class="small-btn ghost">Cancel</button>
+      </div>
+      <span id="acct-msg" class="row-sub"></span>
+    </section>
+
+    <!-- Manage account: only shown when a non-primary account is selected -->
+    <section class="card" data-tab="overview" id="manage-account-card" style="display:none">
+      <h2>Manage Account</h2>
+      <div style="display:flex; gap:0.5rem; align-items:center;">
+        <input id="rename-input" class="search-input" style="margin:0" type="text"
+               placeholder="Rename account">
+        <button id="rename-btn" class="small-btn">Rename</button>
+      </div>
+      <span id="manage-msg" class="row-sub"></span>
+      <div id="delete-zone">
+        <hr style="border-color:rgba(255,255,255,0.08); margin:0.9rem 0;">
+        <p class="row-sub" style="color:var(--down)">Danger zone — deleting this
+          account stops its trading and forgets its keys. Positions it already
+          opened stay in that Alpaca account until you close them there. To
+          confirm, type the account's exact name below.</p>
+        <div style="display:flex; gap:0.5rem; align-items:center;">
+          <input id="delete-confirm" class="search-input" style="margin:0" type="text"
+                 placeholder="Type account name to confirm">
+          <button id="delete-btn" class="small-btn danger" disabled>Delete</button>
+        </div>
+      </div>
+      <p id="primary-note" class="row-sub" style="display:none; color:var(--muted)">
+        This is your base account (keys from .env). It can be renamed, but not
+        deleted — the system always keeps at least this account.</p>
+    </section>
+
+    <section class="card hero-card" data-tab="overview">
+      <span class="label">Portfolio Value</span>
+      <span id="portfolio-value" class="hero-number">—</span>
+      <span id="daily-change" class="change-pill">—</span>
+    </section>
+
+    <section class="stat-grid" data-tab="overview">
+      <div class="card stat">
+        <span class="label">Cash</span>
+        <span id="cash" class="stat-number">—</span>
+      </div>
+      <div class="card stat">
+        <span class="label">Buying Power</span>
+        <span id="buying-power" class="stat-number">—</span>
+      </div>
+    </section>
+
+    <section class="card" data-tab="overview">
+      <div class="analysis-header">
+        <h2>Portfolio Progress</h2>
+        <div id="chart-range" class="range-btns">
+          <button class="range-btn" data-period="1W">1W</button>
+          <button class="range-btn" data-period="1M">1M</button>
+          <button class="range-btn active" data-period="3M">3M</button>
+          <button class="range-btn" data-period="1A">1Y</button>
+          <button class="range-btn" data-period="all">All</button>
+        </div>
+      </div>
+      <canvas id="portfolio-chart" height="180"></canvas>
+      <p id="chart-dd" class="row-sub"></p>
+      <p id="chart-msg" class="row-sub"></p>
+    </section>
+
+    <section class="card collapsible" data-tab="overview" data-collapse="signal">
+      <div class="analysis-header collapse-toggle">
+        <h2><span class="chev">▾</span>Today's Signal</h2>
+        <span id="signal-badge" class="change-pill">—</span>
+      </div>
+      <div class="collapse-body">
+        <div id="signal-detail" class="list">
+          <p class="empty">Loading…</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" data-tab="overview">
+      <div class="analysis-header">
+        <h2>Auto-Trading</h2>
+        <span id="trading-status" class="change-pill">—</span>
+      </div>
+      <p class="row-sub">Daily strategy loop. Pause freezes new trades;
+        Sell All closes every position now and pauses.</p>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <button id="kill-btn" class="small-btn danger">Pause trading</button>
+        <button id="liquidate-btn" class="small-btn danger">Sell All &amp; Pause</button>
+      </div>
+      <span id="liquidate-msg" class="row-sub"></span>
+    </section>
+
+    <section class="card collapsible" data-tab="overview" data-collapse="strategy">
+      <div class="analysis-header collapse-toggle">
+        <h2><span class="chev">▾</span>Strategy</h2>
+        <span id="strategy-active" class="row-sub"></span>
+      </div>
+      <div class="collapse-body">
+        <select id="strategy-select" class="strategy-select"></select>
+        <p id="strategy-desc" class="row-sub"></p>
+        <div id="param-inputs" class="param-grid"></div>
+        <button id="strategy-apply" class="small-btn">Apply</button>
+        <span id="strategy-msg" class="row-sub"></span>
+      </div>
+    </section>
+
+    <!-- ============ ACTIVITY ============ -->
+    <section class="card hidden" data-tab="activity">
+      <h2>Open Positions</h2>
+      <div id="positions-list" class="list">
+        <p class="empty">Loading…</p>
+      </div>
+    </section>
+
+    <section class="card hidden" data-tab="activity">
+      <div class="analysis-header">
+        <h2>All Orders</h2>
+        <span id="orders-count" class="row-sub"></span>
+      </div>
+      <input id="orders-search" class="search-input" type="text"
+             placeholder="Search symbol, side, status, type, date, time…">
+      <button id="orders-export" class="small-btn ghost"
+              style="margin-bottom:0.6rem">Export CSV</button>
+      <div id="orders-list" class="list">
+        <p class="empty">Loading…</p>
+      </div>
+    </section>
+
+    <!-- ============ ANALYST ============ -->
+    <section class="card hidden" data-tab="analyst">
+      <div class="analysis-header">
+        <h2>AI Analyst</h2>
+        <button id="run-analysis-btn" class="small-btn">Run AI Analysis</button>
+      </div>
+      <!-- Shown instead of the report when no Claude API key is configured.
+           app.js flips these two based on /api/features. -->
+      <div id="analyst-locked" class="ai-locked hidden">
+        <p class="empty"><strong>Locked — no Claude API key.</strong></p>
+        <p class="row-sub">The AI Analyst writes a nightly plain-English review of
+          your account. To turn it on, add a line like
+          <code>ANTHROPIC_API_KEY=sk-ant-…</code> to the <code>.env</code> file in
+          your TradingServer folder, then restart the server. Everything else on
+          this dashboard works without it.</p>
+      </div>
+      <div id="analyst-live">
+        <p id="analysis-meta" class="row-sub"></p>
+        <div id="analysis-content" class="analysis-content">
+          <p class="empty">No analysis yet — tap Run AI Analysis.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CHAT ============ -->
+    <section class="card hidden chat-card" data-tab="chat">
+      <div class="analysis-header">
+        <h2>Chat</h2>
+        <button id="chat-clear-btn" class="small-btn ghost">Clear</button>
+      </div>
+      <div id="chat-locked" class="ai-locked hidden">
+        <p class="empty"><strong>Locked — no Claude API key.</strong></p>
+        <p class="row-sub">Chat lets you ask ACE about your positions, run
+          backtests by asking, and switch strategies in plain English. To turn it
+          on, add a line like <code>ANTHROPIC_API_KEY=sk-ant-…</code> to the
+          <code>.env</code> file in your TradingServer folder, then restart the
+          server. Everything else on this dashboard works without it.</p>
+      </div>
+      <div id="chat-live" class="chat-live">
+        <div id="chat-messages" class="chat-messages">
+          <p class="empty">Ask about your strategies, positions, or ideas.</p>
+        </div>
+        <div class="chat-input-row">
+          <input id="chat-input" type="text" placeholder="Message ACE…"
+                 autocomplete="off" />
+          <button id="chat-send-btn" class="small-btn">Send</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ RESEARCH ============ -->
+    <section class="card hidden" data-tab="research">
+      <div class="analysis-header">
+        <h2>Strategy Research</h2>
+        <span id="research-progress" class="change-pill">—</span>
+      </div>
+      <p class="row-sub">The Evolver searches millions of strategies, keeping
+        only ones that hold up out-of-sample AND on untouched holdout years.
+        "Confirmed" is still backtest-only — never live-proven until paper traded.</p>
+      <div id="research-champions"></div>
+      <h2 style="margin-top:1rem">Leaderboard (best found so far)</h2>
+      <div id="research-leaderboard" class="sys-block"><p class="empty">No research yet.</p></div>
+    </section>
+
+    <!-- ============ SYSTEM ============ -->
+    <section class="card hidden" data-tab="system">
+      <div class="analysis-header">
+        <h2>Next Up</h2>
+        <span id="sys-next" class="change-pill">—</span>
+      </div>
+      <div id="sys-schedule" class="sys-block"></div>
+    </section>
+
+    <section class="card hidden" data-tab="system">
+      <h2>Job Status</h2>
+      <div id="sys-jobs" class="sys-block"><p class="empty">Loading…</p></div>
+    </section>
+
+    <section class="card hidden" data-tab="system">
+      <h2>Recent Notifications</h2>
+      <div id="sys-notifs" class="sys-block"><p class="empty">None yet.</p></div>
+    </section>
+
+    <div class="hidden" data-tab="system" style="text-align:right;">
+      <!-- Fixed signature. Not configurable. -->
+      <span class="signature">S. Marrick</span>
+    </div>
+  </main>
+
+  <footer>
+    <button id="refresh-btn">Refresh</button>
+    <span id="last-updated" class="last-updated"></span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

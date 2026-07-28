@@ -1,0 +1,44 @@
+# =============================================================================
+# NOTHING PRIVATE EVER GETS COMMITTED.
+#
+# This repo is public. Everything below is either a secret, your money, or
+# machine-specific noise. If you ever find yourself typing `git add -f` on one
+# of these, stop — you are about to publish your API keys.
+# =============================================================================
+
+# --- Secrets -----------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Your money and your history --------------------------------------------
+# accounts.json holds encrypted Alpaca keys for every account you added.
+# memory/ holds your positions state, chat history, strategy changes, notifications.
+# reports/ holds your run logs and analyst reports.
+accounts.json
+memory/
+reports/
+
+# --- Local data cache --------------------------------------------------------
+data/
+*.csv
+*.parquet
+
+# --- Python ------------------------------------------------------------------
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# --- OS / editor -------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
